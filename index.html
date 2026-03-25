@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DRSB Coffee System</title>
+<link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/dark-print.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- App Container -->
+<div id="app-container">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="no-print">
+    <div class="sidebar-header">
+      <img src="coffee.jpg" width="50" height="50" style="border-radius:12px;" />
+      <div class="title">DRSB Coffee System</div>
+    </div>
+    
+    <nav class="sidebar-nav">
+      <button class="sidebar-btn active" onclick="switchTab('pos')"><span class="icon">🛒</span> <span class="text">POS</span></button>
+      <button class="sidebar-btn" onclick="switchTab('dashboard')"><span class="icon">📊</span> <span class="text">Dashboard</span></button>
+      <button class="sidebar-btn" onclick="switchTab('sales')"><span class="icon">🧾</span> <span class="text">History</span></button>
+      <button class="sidebar-btn" onclick="switchTab('reports')"><span class="icon">📈</span> <span class="text">Reports</span></button>
+      <button class="sidebar-btn" onclick="switchTab('menu')"><span class="icon">📋</span> <span class="text">Menu</span></button>
+      <button class="sidebar-btn" onclick="switchTab('users')"><span class="icon">👥</span> <span class="text">Staff</span></button>
+      <button class="sidebar-btn" onclick="switchTab('branches')"><span class="icon">🏢</span> <span class="text">Branches</span></button>
+    </nav>
+    
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <span>👤 <span id="logged-in-user"></span></span>
+        <a href="#" onclick="logout();return false;" class="logout-link">Logout</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <main id="main-area">
+    <header id="topbar" class="no-print">
+      <div style="display:flex; align-items:center;">
+        <button id="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <div class="date-time"><span id="today-date"></span> <span id="realtime-clock" style="margin-left:8px; color:#8B5E3C;"></span></div>
+      </div>
+      <div class="topbar-actions">
+        <div class="today-rev">Today's Revenue: <strong id="today-rev-val">$0.00</strong></div>
+        <button class="btn btn-sm btn-gray" onclick="document.body.classList.toggle('dark-mode')" title="Dark Mode">🌙</button>
+        <button class="btn btn-sm btn-brown" onclick="backupState()" title="Backup">💾</button>
+        <button class="btn btn-sm btn-gray" onclick="document.getElementById('restore-file').click()" title="Restore">📂</button>
+        <input type="file" id="restore-file" style="display:none" onchange="const fr=new FileReader();fr.onload=e=>restoreState(e.target.result);fr.readAsText(this.files[0])"/>
+      </div>
+    </header>
+
+<script>
+  setInterval(() => {
+    const el = document.getElementById('realtime-clock');
+    if(el) el.textContent = new Date().toLocaleTimeString();
+  }, 1000);
+</script>
+
+<!-- Auth Modal -->
+<div id="auth-overlay" style="display:none; position:fixed; top:0;left:0;width:100%;height:100%;background:#FDF6EC; z-index:9999; align-items:center; justify-content:center;">
+  <div class="box" style="width:340px; text-align:center; padding: 30px 25px;">
+    <h2 style="color:#6F4E37; margin-bottom:20px;">☕ Staff Login</h2>
+    <div id="login-error" style="display:none; color:#e53935; background:#ffebee; border:1px solid #ffcdd2; padding:10px; border-radius:6px; margin-bottom:15px; font-size:13px; text-align:left;"></div>
+    
+    <div id="login-form-view">
+         <div class="form-group" style="margin-bottom:15px; text-align:left;"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Branch</label><select id="login-branch" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px; font-family:Georgia,serif;"></select></div>
+         <div class="form-group" style="margin-bottom:15px; text-align:left;"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Username</label><input type="text" id="login-username" placeholder="e.g. admin" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;" onkeypress="if(event.key==='Enter') document.getElementById('login-password').focus()"/></div>
+         <div class="form-group" style="margin-bottom:15px; position:relative; text-align:left;"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Password</label>
+            <div style="position:relative"><input type="password" id="login-password" placeholder="e.g. admin123" class="edit-input" style="width:100%; padding:10px; padding-right:35px; font-size:14px; border-radius:6px;" onkeypress="if(event.key==='Enter') login()"/><span onclick="togglePassword()" style="position:absolute; right:10px; top:32px; cursor:pointer; font-size:16px; user-select:none;" title="Show/Hide Password">👁️</span></div>
+         </div>
+         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; font-size:13px; color:#6F4E37;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="login-remember"/> Remember Me</label>
+            <a href="#" onclick="showForgotPassword(true)" style="color:#6F4E37; font-size:13px; text-decoration:none;">Forgot Password?</a>
+         </div>
+         <button id="btn-login" class="btn btn-brown" style="width:100%; padding:12px; font-size:15px; font-weight:bold;" onclick="login()">Login</button>
+    </div>
+
+    <!-- Forgot Password View -->
+    <div id="forgot-view" style="display:none; text-align:left;">
+         <p style="font-size:13px; color:#666; margin-bottom:15px;">Enter your username or email to reset your password.</p>
+         <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Username / Email</label><input type="text" id="reset-id" placeholder="e.g. admin" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;"/></div>
+         <button class="btn btn-brown" id="btn-request-reset" style="width:100%;margin-top:10px; padding:12px; font-size:15px; font-weight:bold;" onclick="requestPassReset()">Request Reset</button>
+         <button class="btn btn-gray" style="width:100%;margin-top:8px; padding:12px; font-size:15px; font-weight:bold;" onclick="showForgotPassword(false)">Back to Login</button>
+    </div>
+
+    <!-- Confirm Reset View -->
+    <div id="reset-confirm-view" style="display:none">
+         <p style="font-size:13px; color:#666; margin-bottom:15px;">Enter the recovery code sent to your email and set a new password.</p>
+         <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Recovery Code</label><input type="text" id="reset-token" placeholder="6-digit code" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;"/></div>
+         <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">New Password (min 8 chars)</label><input type="password" id="reset-new-pass" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;"/></div>
+         <button class="btn btn-green" id="btn-confirm-reset" style="width:100%;margin-top:10px; padding:12px; font-size:15px; font-weight:bold;" onclick="confirmPassReset()">Reset Password</button>
+         <button class="btn btn-gray" style="width:100%;margin-top:8px; padding:12px; font-size:15px; font-weight:bold;" onclick="showForgotPassword(false)">Cancel</button>
+    </div>
+
+    <!-- Force Password Reset View -->
+    <div id="force-reset-view" style="display:none">
+         <p style="font-size:13px; color:#C84033; font-weight:bold; margin-bottom:15px;">Safety Requirement: An administrator has requested that you change your password before continuing.</p>
+         <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">New Password (min 8 chars)</label><input type="password" id="force-reset-pass" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;"/></div>
+         <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; margin-bottom:4px; display:block;">Confirm Password</label><input type="password" id="force-reset-pass-confirm" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:6px;"/></div>
+         <button class="btn btn-brown" style="width:100%;margin-top:10px; padding:12px; font-size:15px; font-weight:bold;" onclick="executeForceReset()">Update & Access System</button>
+         <button class="btn btn-gray" style="width:100%;margin-top:8px; padding:12px; font-size:15px; font-weight:bold;" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- Size Modal -->
+<div id="size-modal" style="display:none; position:fixed; top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.45); z-index:9999; align-items:center; justify-content:center;">
+  <div class="box" style="width:300px; text-align:center;">
+    <h3 id="size-modal-name" style="margin-bottom:15px; color:#6F4E37;"></h3>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn btn-gray" onclick="confirmSize('S', 0)">Small (S) - Base Price</button>
+      <button class="btn btn-gray" onclick="confirmSize('M', 0.5)">Medium (M) - +$0.50</button>
+      <button class="btn btn-gray" onclick="confirmSize('L', 1.0)">Large (L) - +$1.00</button>
+    </div>
+    <button class="btn btn-red" style="margin-top:20px; width:100%;" onclick="closeSizeModal()">Cancel</button>
+  </div>
+</div>
+
+<!-- Content -->
+<div id="content">
+
+
+
+  <!-- POS TAB -->
+  <div id="tab-pos">
+    <div style="display:flex; gap:20px; align-items:flex-start; height:calc(100vh - 160px);">
+      <!-- Catalog Grid (70%) -->
+      <div style="flex:7; overflow-y:auto; height:100%; border-right:2px solid #e8d5c0; padding-right:16px;">
+         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+           <h2 style="color:#6F4E37; margin:0;">Tap to Add</h2>
+           <div style="display:flex; gap:8px;">
+             <input type="text" id="pos-search" placeholder="Search drinks..." oninput="renderPOS()" style="padding:8px 12px; border-radius:8px; border:1px solid #ddd; font-family:Georgia, serif; font-size:13px; width:180px;">
+             <select id="pos-cat-filter" onchange="renderPOS()" style="padding:8px 12px; border-radius:8px; border:1px solid #ddd; font-family:Georgia, serif; font-size:13px; color:#6F4E37; font-weight:bold;">
+                <option value="All">All Categories</option>
+                <option value="Hot Drinks">Hot Drinks</option>
+                <option value="Iced Drinks">Iced Drinks</option>
+                <option value="Frappes">Frappes</option>
+                <option value="Italian Soda">Italian Soda</option>
+                <option value="Bubble Tea">Bubble Tea</option>
+                <option value="Food">Food</option>
+             </select>
+           </div>
+         </div>
+         <div id="pos-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:12px;"></div>
+      </div>
+      <!-- Cart Panel (30%) -->
+      <div style="flex:3; display:flex; flex-direction:column; height:100%; min-width:320px;">
+         <div style="background:#6F4E37; color:#fff; padding:16px; border-radius:12px 12px 0 0; text-align:center; font-weight:bold; font-size:18px;">🛒 Current Order</div>
+         <div id="pos-cart-body" style="background:#fff; flex:1; overflow-y:auto; padding:16px; border-left:1px solid #ddd; border-right:1px solid #ddd;"></div>
+         <div style="background:#fdf6ec; padding:16px; border-radius:0 0 12px 12px; border:1px solid #e8d5c0;">
+            <div style="display:flex;justify-content:space-between; margin-bottom:6px; font-size:13px;"><span>Subtotal:</span><span id="pos-subtotal">$0.00</span></div>
+            <div style="display:flex;justify-content:space-between; margin-bottom:6px; font-size:13px;"><button class="btn btn-sm" style="background:transparent; border:1px solid #ccc; font-size:11px;" onclick="applyDiscount()">-%</button><span id="pos-discount" style="color:#e53935">-$0.00</span></div>
+            <div style="display:flex;justify-content:space-between; margin-bottom:12px; font-size:13px;"><span>Tax:</span><span id="pos-tax">+$0.00</span></div>
+            <div style="display:flex;justify-content:space-between; margin-bottom:16px; font-size:22px; font-weight:bold; color:#C8960C;"><span>Total:</span><span id="pos-total">$0.00</span></div>
+            
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+               <button class="btn btn-green" onclick="checkout('Cash')">💵 Cash</button>
+               <button class="btn btn-orange" onclick="checkout('QR')">📱 QR Scan</button>
+               <button class="btn btn-brown" style="grid-column: span 2" onclick="checkout('Card')">💳 Credit Card</button>
+            </div>
+         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD TAB -->
+  <div id="tab-dashboard" style="display:none">
+      
+      <!-- Quick Actions & Info -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:15px;">
+        <div class="quick-actions">
+           <button class="btn btn-brown btn-sm" onclick="switchTab('pos')">➕ New Order</button>
+           <button class="btn btn-gray btn-sm" onclick="showAddMenu()">☕ Add Item</button>
+           <button class="btn btn-gray btn-sm" onclick="showAddStaff()">👥 Add Staff</button>
+           <button class="btn btn-gray btn-sm" onclick="showAddBranch()">🏢 Add Branch</button>
+        </div>
+        
+        <div style="display:flex; align-items:center; gap:15px;">
+           <button class="btn btn-sm btn-green" onclick="exportDashboardCSV()">📥 Export Daily</button>
+           <select id="dashboard-branch-filter" onchange="renderDashboard()" class="edit-input" style="padding:8px; border-radius:8px; display:none;">
+              <option value="All">All Branches (Global)</option>
+           </select>
+           <div class="refresh-timer">
+              <span id="last-updated-text">Last updated: Just now</span>
+              <button class="btn btn-sm btn-gray" onclick="renderDashboard()" title="Refresh">🔄</button>
+           </div>
+        </div>
+      </div>
+
+      <!-- DASHBOARD SUMMARY CARDS -->
+      <div id="summary-cards-container" class="cards"></div>
+      
+      <!-- Primary Charts & Insights -->
+      <div class="dashboard-grid">
+         <div class="box" style="margin-bottom:0; min-height:400px; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+               <h3 id="chart-title" style="margin:0">Revenue Trend</h3>
+               <select id="trend-period" onchange="renderDashboard()" class="btn btn-sm btn-gray">
+                  <option value="7">Last 7 Days</option>
+                  <option value="30">Last 30 Days</option>
+               </select>
+            </div>
+            <div style="flex:1;"><canvas id="revenueChart"></canvas></div>
+         </div>
+         
+         <div class="box" style="margin-bottom:0;">
+            <h3 id="top-items-title">Top Sellers</h3>
+            <div id="top-items-list"></div>
+            <div style="margin-top:20px; border-top:1px solid #eee; padding-top:15px;">
+               <h3 style="font-size:14px;">Least Selling Items</h3>
+               <div id="least-items-list" style="font-size:12px; color:#666;"></div>
+            </div>
+         </div>
+      </div>
+
+      <!-- Secondary Analytics -->
+      <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+         <div class="box" style="margin-bottom:0;">
+            <h3>📊 Payment Methods</h3>
+            <div style="height:200px;"><canvas id="paymentChart"></canvas></div>
+         </div>
+         <div class="box" style="margin-bottom:0;">
+            <h3>🕒 Hourly Sales (Peak)</h3>
+            <div style="height:200px;"><canvas id="hourlyChart"></canvas></div>
+         </div>
+         <div class="box" style="margin-bottom:0;">
+            <h3>👥 Staff Performance</h3>
+            <div id="staff-performance-list"></div>
+         </div>
+      </div>
+
+      <!-- Alerts & Recent Transactions -->
+      <div class="dashboard-grid" style="grid-template-columns: 1fr 2fr; margin-top:24px;">
+         <div class="box" style="background:#fffaf0;">
+            <h3>🔔 Alerts & Notifications</h3>
+            <div id="dashboard-alerts"></div>
+         </div>
+         <div class="box">
+            <h3>🧾 Recent Transactions</h3>
+            <table class="coffee-table">
+               <thead>
+                  <tr>
+                     <th>Invoice</th>
+                     <th>Branch</th>
+                     <th>Total</th>
+                     <th>Status</th>
+                  </tr>
+               </thead>
+               <tbody id="recent-orders-tbody"></tbody>
+            </table>
+         </div>
+      </div>
+  </div>
+
+  <!-- SALES TAB -->
+  <div id="tab-sales" style="display:none">
+    <div class="box" style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="color:#6F4E37; margin:0;">🧾 Transaction History</h2>
+        <button class="btn btn-brown btn-sm" onclick="exportSalesCSV()">📤 Export CSV</button>
+      </div>
+      
+      <div class="filter-grid">
+          <div class="filter-group"><label>🔍 Search (Invoice / Item)</label><input type="text" id="sales-filter-search" class="filter-input" placeholder="Search..." onkeyup="renderSales()"/></div>
+          <div class="filter-group"><label>🏬 Branch</label><select id="sales-filter-branch" class="filter-input" onchange="renderSales()"></select></div>
+          <div class="filter-group"><label>📅 Start Date</label><input type="date" id="sales-filter-start" class="filter-input" onchange="renderSales()"/></div>
+          <div class="filter-group"><label>📅 End Date</label><input type="date" id="sales-filter-end" class="filter-input" onchange="renderSales()"/></div>
+          <div class="filter-group"><label>🔄 Status</label><select id="sales-filter-status" class="filter-input" onchange="renderSales()"><option value="All">All Transactions</option><option value="Completed">Completed</option><option value="Voided">Voided</option></select></div>
+          <div class="filter-group"><label>💳 Payment</label><select id="sales-filter-method" class="filter-input" onchange="renderSales()"><option value="All">All Methods</option><option value="Cash">Cash</option><option value="QR">QR</option><option value="Card">Card</option></select></div>
+          <div class="filter-group"><label>👤 Cashier</label><select id="sales-filter-cashier" class="filter-input" onchange="renderSales()"><option value="All">All Cashiers</option></select></div>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:15px; flex-wrap:wrap;">
+           <button class="btn btn-sm" onclick="setSalesDatePreset('today')">Today</button>
+           <button class="btn btn-sm" onclick="setSalesDatePreset('yesterday')">Yesterday</button>
+           <button class="btn btn-sm" onclick="setSalesDatePreset('weekly')">This Week</button>
+           <button class="btn btn-sm" onclick="setSalesDatePreset('monthly')">This Month</button>
+           <div style="flex:1"></div>
+           <span id="sales-count-label" style="font-size:12px; color:#888; align-self:center;"></span>
+           <button class="btn btn-red btn-sm" onclick="resetSalesFilters()">🚨 Reset</button>
+        </div>
+      </div>
+
+      <div class="table-container shadow">
+        <table class="coffee-table">
+          <thead>
+            <tr>
+              <th>Date/Time</th>
+              <th>Invoice</th>
+              <th>Branch</th>
+              <th>Cashier</th>
+              <th>Items (Qty)</th>
+              <th>Method</th>
+              <th>Total</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sales-tbody"></tbody>
+          <tfoot id="sales-tfoot" style="display:none">
+            <tr style="background:#f5e6d3; color:#6F4E37;">
+              <td colspan="6" id="sales-foot-label" style="text-align:right; font-weight:bold;">TOTAL</td>
+              <td colspan="2" id="sales-foot-rev" style="font-weight:bold; font-size:16px; color:#b05000;">$0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+  <!-- REPORTS TAB -->
+  <div id="tab-reports" style="display:none; padding-bottom: 30px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px" class="no-print">
+      <h2 style="color:#6F4E37;margin:0">📈 Analytics & Reports</h2>
+      <div class="filter-bar" style="gap:10px">
+        <button class="btn btn-sm btn-gray" onclick="setReportDatePreset('today')">Today</button>
+        <button class="btn btn-sm btn-gray" onclick="setReportDatePreset('weekly')">This Week</button>
+        <button class="btn btn-sm btn-gray" onclick="setReportDatePreset('monthly')">This Month</button>
+        
+        <div style="border-left:1px solid #ccc; height:24px; margin:0 5px;"></div>
+        
+        <input type="date" id="report-start" onchange="renderReports()" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-size:13px; font-family:Georgia"/>
+        <span style="color:#666">to</span>
+        <input type="date" id="report-end" onchange="renderReports()" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-size:13px; font-family:Georgia"/>
+      </div>
+    </div>
+    
+    <!-- Filters row -->
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 20px;" class="no-print">
+      <select id="report-branch-filter" onchange="renderReports()" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-size:13px; font-family:Georgia">
+        <option value="All">All Branches</option>
+      </select>
+      <select id="report-payment-filter" onchange="renderReports()" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-size:13px; font-family:Georgia">
+        <option value="All">All Payment Methods</option>
+        <option value="Cash">Cash</option>
+        <option value="QR">QR Scan</option>
+        <option value="Card">Credit Card</option>
+      </select>
+      <select id="report-category-filter" onchange="renderReports()" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-size:13px; font-family:Georgia">
+        <option value="All">All Categories</option>
+        <option value="Hot Drinks">Hot Drinks</option>
+        <option value="Iced Drinks">Iced Drinks</option>
+        <option value="Frappes">Frappes</option>
+        <option value="Italian Soda">Italian Soda</option>
+        <option value="Bubble Tea">Bubble Tea</option>
+        <option value="Food">Food</option>
+      </select>
+      
+      <div style="flex-grow:1; display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-brown" onclick="exportCSV()">📥 Export Excel</button>
+        <button class="btn btn-gray" onclick="printReport()">🖨️ Print Report</button>
+      </div>
+    </div>
+    
+    <!-- Print Header (Hidden on Screen) -->
+    <div class="print-only" style="text-align:center; margin-bottom:20px; display:none;">
+      <h2>Coffee Sales Report</h2>
+      <p id="print-report-period" style="font-size:14px; color:#666;"></p>
+    </div>
+    
+    <div class="reports-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-top:20px;">
+        <!-- Left: Overall Performance -->
+        <div class="box">
+          <h3>📊 Global Summary</h3>
+          <div class="big-cards" style="margin-bottom:15px; grid-template-columns: 1fr 1fr;">
+             <div class="big-card" style="background:#6F4E37">
+               <div class="lbl">Total Revenue</div>
+               <div class="val" id="r-rev">$0.00</div>
+             </div>
+             <div class="big-card" style="background:#8B5E3C">
+               <div class="lbl">Best Branch</div>
+               <div class="val" id="r-top-branch" style="font-size:24px;">-</div>
+             </div>
+          </div>
+          <div class="form-grid form-grid-2" style="margin-bottom:15px;">
+            <div class="card"><div class="val" id="r-orders">0</div><div class="lbl">Total Orders</div></div>
+            <div class="card"><div class="val" id="r-qty">0</div><div class="lbl">Total Items Sold</div></div>
+          </div>
+          
+          <h3>🏬 Branch Comparison</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Branch Name</th>
+                  <th>Orders</th>
+                  <th>Revenue</th>
+                  <th>Performance</th>
+                </tr>
+              </thead>
+              <tbody id="report-branch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right: Charts -->
+        <div class="box">
+          <h3>📈 Revenue Trend</h3>
+          <div style="height:220px;"><canvas id="reportRevenueChart"></canvas></div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:20px;">
+            <div>
+              <h3>💳 Payment Methods</h3>
+              <div style="height:180px;"><canvas id="reportPaymentChart"></canvas></div>
+            </div>
+            <div>
+              <h3>🏆 Top Selling</h3>
+              <div style="height:180px;"><canvas id="reportTopDrinksChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+    <!-- Tables -->
+    <div style="display:grid; grid-template-columns:1fr; gap:20px;">
+        <!-- Products Summary -->
+        <div class="box">
+           <h3>📊 Product Sales Summary</h3>
+           <div style="overflow-x:auto;">
+             <table>
+               <thead class="sub-thead"><tr><th>Item</th><th>Category</th><th>Qty Sold</th><th>Gross Revenue</th></tr></thead>
+               <tbody id="report-item-tbody"></tbody>
+             </table>
+           </div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(400px, 1fr)); gap:20px;">
+            <!-- Branch Comparison -->
+            <div class="box">
+                <h3>🏬 Branch Comparison</h3>
+                <div style="overflow-x:auto;">
+                  <table>
+                    <thead class="sub-thead"><tr><th>Branch</th><th>Orders</th><th>Items Sold</th><th>Revenue</th></tr></thead>
+                    <tbody id="report-branch-tbody"></tbody>
+                  </table>
+                </div>
+            </div>
+            
+            <!-- History List Snippet -->
+            <div class="box">
+                <h3>🧾 Recent Sales History</h3>
+                <div style="overflow-x:auto;">
+                  <table>
+                    <thead class="sub-thead"><tr><th>Date/Time</th><th>Branch</th><th>Items</th><th>Method</th><th>Total</th></tr></thead>
+                    <tbody id="report-history-tbody"></tbody>
+                  </table>
+                </div>
+            </div>
+        </div>
+    </div>
+  </div>
+
+    <!-- USERS TAB (Admin only) -->
+    <div id="tab-users" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px;">
+        <h2 style="color:#6F4E37; margin:0">👥 Staff Management</h2>
+        <div class="filter-bar">
+          <button class="btn btn-brown" onclick="showAddStaff()">+ Add Staff</button>
+        </div>
+      </div>
+
+      <div id="add-staff-form" class="form-box" style="display:none; margin-bottom:20px;">
+        <h4>Create New Account</h4>
+        <div class="form-grid form-grid-3">
+          <div class="form-group"><label>Username</label><input type="text" id="nu-name"/></div>
+          <div class="form-group"><label>Email</label><input type="email" id="nu-email" placeholder="e.g. user@drsb.coffee"/></div>
+          <div class="form-group"><label>Role</label><select id="nu-role"><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+          <div class="form-group"><label>Assign Branch</label><select id="nu-branch"></select></div>
+          <div class="form-group"><label>Status</label><select id="nu-status"><option value="Active">Active</option><option value="Disabled">Disabled</option></select></div>
+          <div class="form-group"><label>Initial Password</label><input type="text" id="nu-pass" value="staff123"/></div>
+        </div>
+        <div class="form-actions">
+           <button class="btn btn-brown" onclick="addStaffUser()">Save Account</button>
+           <button class="btn btn-gray" onclick="hideAddStaff()">Cancel</button>
+        </div>
+      </div>
+
+      <div class="table-container shadow">
+        <table class="coffee-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Email</th>
+              <th>Security Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:30px">
+        <h4 style="color:#6F4E37">📜 Security Audit Log</h4>
+        <div id="security-logs" style="background:#fff; padding:15px; border-radius:10px; border:1px solid #e8d5c0; font-family:monospace; font-size:12px; height:200px; overflow-y:auto; line-height:1.6;"></div>
+      </div>
+    </div>
+    <!-- BRANCHES TAB (Admin only) -->
+    <div id="tab-branches" style="display:none">
+       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px;">
+         <h2 style="color:#6F4E37; margin:0">🏢 Branch Management</h2>
+         <div class="filter-bar">
+           <button class="btn btn-brown" onclick="showAddBranch()">+ New Branch</button>
+         </div>
+       </div>
+
+       <div id="add-branch-form" class="form-box" style="display:none; margin-bottom:20px;">
+         <h4 id="branch-form-title">Add New Branch</h4>
+         <input type="hidden" id="eb-id"/>
+         <div class="form-grid form-grid-3">
+           <div class="form-group"><label>Branch Name</label><input type="text" id="eb-name" placeholder="e.g. Toul Kork Branch"/></div>
+           <div class="form-group"><label>Location</label><input type="text" id="eb-location" placeholder="e.g. Street 271, Phnom Penh"/></div>
+           <div class="form-group"><label>Contact</label><input type="text" id="eb-contact" placeholder="e.g. 012 345 678"/></div>
+           <div class="form-group"><label>Status</label><select id="eb-status"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div>
+         </div>
+         <div class="form-actions">
+            <button class="btn btn-brown" onclick="saveBranch()">Save Branch</button>
+            <button class="btn btn-gray" onclick="hideAddBranch()">Cancel</button>
+         </div>
+       </div>
+
+       <div class="table-container shadow">
+         <table class="coffee-table">
+           <thead>
+             <tr>
+               <th>ID</th>
+               <th>Branch Name</th>
+               <th>Location</th>
+               <th>Contact</th>
+               <th>Status</th>
+               <th>Actions</th>
+             </tr>
+           </thead>
+           <tbody id="branches-table-body"></tbody>
+         </table>
+       </div>
+    </div>
+    <!-- MENU TAB -->
+    <div id="tab-menu" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <h2 style="color:#6F4E37;margin:0">📋 Menu Management</h2>
+        <div class="filter-bar">
+          <input type="text" id="menu-search" placeholder="Search drinks..." onkeyup="searchMenu(this.value)" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-family:Georgia; font-size:13px;"/>
+          <select onchange="filterMenuCat(this.value)" style="padding:8px; border-radius:6px; border:1px solid #ddd; font-family:Georgia; font-size:13px;">
+             <option value="">All Categories</option>
+             <option value="Hot Drinks">Hot Drinks</option>
+             <option value="Iced Drinks">Iced Drinks</option>
+             <option value="Frappes">Frappes</option>
+             <option value="Italian Soda">Italian Soda</option>
+             <option value="Bubble Tea">Bubble Tea</option>
+             <option value="Food">Food</option>
+          </select>
+          <button class="btn btn-brown" onclick="showAddMenu()">+ Add Item</button>
+        </div>
+      </div>
+
+      <div class="table-container shadow" style="margin-top:0">
+         <div id="menu-grid" class="menu-grid-admin"></div>
+      </div>
+    <!-- ADD MENU MODAL -->
+    <div id="add-menu-modal" class="modal-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9000; align-items:center; justify-content:center;">
+        <div id="add-menu-form" class="modal-box" style="text-align:left; max-width:600px; width:90%;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #eee; padding-bottom:10px;">
+            <h3 style="color:#6F4E37; margin:0;">✨ New Menu Item</h3>
+            <button class="btn btn-gray btn-sm" onclick="hideAddMenu()">✕</button>
+          </div>
+          
+          <div class="form-grid form-grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+            <div class="form-group" style="grid-column: span 2;"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Item Name</label><input type="text" id="nm-name" placeholder="e.g. Iced Espresso" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:8px;"/></div>
+            <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Selling Price ($)</label><input type="number" id="nm-price" step="0.01" value="2.50" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:8px;"/></div>
+            <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Cost Price ($)</label><input type="number" id="nm-cost" step="0.01" placeholder="e.g. 1.20" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:8px;"/></div>
+            <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Category</label><select id="nm-cat" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:8px;"><option>Hot Drinks</option><option>Iced Drinks</option><option>Frappes</option><option>Italian Soda</option><option>Bubble Tea</option><option>Food</option></select></div>
+            <div class="form-group"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Initial Stock</label><input type="number" id="nm-stock" value="50" min="0" class="edit-input" style="width:100%; padding:10px; font-size:14px; border-radius:8px;"/></div>
+            <div class="form-group" style="grid-column: span 2;"><label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Item Image (Optional)</label><input type="file" id="nm-img" accept="image/*" class="edit-input" style="width:100%; padding:10px; font-size:13px; border-radius:8px;"/></div>
+          </div>
+          
+          <div class="form-actions" style="margin-top:25px; display:flex; gap:10px; border-top:1px solid #eee; padding-top:20px;">
+            <button class="btn btn-brown" style="flex:1; padding:12px;" onclick="addMenuItem()">🚀 Add Product</button>
+            <button class="btn btn-gray" style="flex:1; padding:12px;" onclick="hideAddMenu()">Cancel</button>
+          </div>
+        </div>
+    </div>
+  </div>
+
+</div>
+  </main>
+</div>
+
+<!-- Delete Modal -->
+<div id="delete-modal" class="no-print">
+  <div class="modal-box">
+    <div class="modal-icon">🗑️</div>
+    <h3 id="modal-title">Delete Confirmation</h3>
+    <p id="modal-msg"></p>
+    
+    <div id="void-reason-container" style="margin-top:15px; text-align:left;">
+      <label style="font-size:12px; font-weight:bold; color:#6F4E37; display:block; margin-bottom:5px;">Reason for Void / Remarks (min 5 chars):</label>
+      <textarea id="void-reason" class="filter-input" style="width:100%; min-height:80px; resize:vertical;" placeholder="Enter reason here..." oninput="checkVoidReason()"></textarea>
+    </div>
+
+    <div class="modal-btns" style="margin-top:20px;">
+      <button class="btn btn-gray" onclick="closeDeleteModal()">✕ Cancel</button>
+      <button class="btn btn-red" id="confirm-delete-btn" onclick="executeDelete()" disabled>🗑️ Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receipt-modal" style="display:none; position:fixed; top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.45); z-index:9999; align-items:center; justify-content:center;">
+</div>
+
+<script src="js/state.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/helpers.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/cart.js"></script>
+<script src="js/sales.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/products.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
